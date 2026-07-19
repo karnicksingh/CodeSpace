@@ -1,0 +1,28 @@
+import expreses from "express";
+import {creteServer} from "http";
+import {Server} from "socket.io";
+import{YSocketIO} from "y-socket.io/dist/server";
+
+
+const app = expreses();
+const httpServer = creteServer(app);
+
+
+
+
+app.get("/", (req, res) => {
+  res.status(200).json({ message: "Hello World" ,
+    sucess:true
+  });
+
+});
+app.get("/health", (req, res) => {
+  res.status(200).json({ message: "ok" ,
+    sucess:true
+  });
+
+});
+
+httpServer.listen(3000, () => {
+  console.log("Server is running on port 3000");
+});
