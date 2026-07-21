@@ -1,90 +1,283 @@
-import { useState } from 'react'
-import {Editor} from "@monaco-editor/react"
-import { MonacoBinding} from "y-monaco"
-import {useRef, useMemo, useEffect} from "react"
+import "./App.css"
+import { Editor } from "@monaco-editor/react"
+import { MonacoBinding } from "y-monaco"
+import { useRef, useMemo, useState, useEffect } from "react"
 import * as Y from "yjs"
-import {SocketIOProvider} from "y-socket.io"
-import './App.css'
+import { SocketIOProvider } from "y-socket.io"
 
 function App() {
-const editorRef = useRef(null);
- const [username, setUsername] = useState(()=>{
-  const params = new URLSearchParams(window.location.search);
-  return params.get("username") || "";
- });
 
- const [users, setUsers] = useState([]);
-  
+  const editorRef = useRef(null)
+  const [ username, setUsername ] = useState(() => {
+    return new URLSearchParams(window.location.search).get("username") || ""
+  })
+  const [ users, setUsers ] = useState([])
 
-const ydoc = useMemo(() => new Y.Doc(), []);
-const ytext = useMemo(() => ydoc.getText("monaco"), [ydoc]);
+  const ydoc = useMemo(() => new Y.Doc(), [])
+  const yText = useMemo(() => ydoc.getText("monaco"), [ ydoc ])
 
 
+  const handleMount = (editor) => {
+    editorRef.current = editor
 
-useEffect(() => {
-
-  if( username && editorRef.current){ 
-   const provider = new SocketIOProvider("http://localhost:3000", "monaco", ydoc,{autoconnect:true});
-  provider.awareness.setLocalStateField("user", {usename});
-
-  provide.awareness.on("change", () => {
-    const states = Array.from(provider.awareness.getStates().values());
-    setUsers(states.map(state => state.user)).filter(user => user.username !== username);
-  }); 
-
-  const monacoBinding = new MonacoBinding(ytext, editorRef.current.getModel(), new Set([editorRef.current]), provider.awareness);
+    new MonacoBinding(
+      yText,
+      editorRef.current.getModel(),
+      new Set([ editorRef.current ]),
+    )
   }
 
 
-}, [username,editorRef.current]);
 
 
-const handleEditorMount = (editor) => {
-  editorRef.current = editor;
-  const provider = new SocketIOProvider("http://localhost:3000", "monaco", ydoc,{autoconnect:true});
-  const monacoBinding = new MonacoBinding(ytext, editorRef.current.getModel(), new Set([editorRef.current]), provider.awareness);
-}
+  const handleJoin = (e) => {
+    e.preventDefault()
+    setUsername(e.target.username.value)
+    window.history.pushState({}, "", "?username=" + e.target.username.value)
+  }
 
-function handleUsernameChange(e) {
-  e.preventDefault();
-  setUsername(e.target.username.value);
-  window.history.pushState({}, "", `?username=${e.target.username.value}`);
-}
+  useEffect(() => {
+
+    console.log(username)
+
+    if (username) {
+
+      const provider = new SocketIOProvider("/", "monaco", ydoc, {
+        autoConnect: true,
+      })
+
+      provider.awareness.setLocalStateField("user", { username })
 
 
-if(!username){
+      const states = Array.from(provider.awareness.getStates().values())
+
+      console.log(states)
+
+      setUsers(states.filter(state => state.user && state.user.username).map(state => state.user))
+
+      provider.awareness.on("change", () => {
+        const states = Array.from(provider.awareness.getStates().values())
+        setUsers(states.filter(state => state.user && state.user.username).map(state => state.user))
+      })
+
+      function handleBeforeUnload() {
+        provider.awareness.setLocalStateField("user", null)
+      }
+
+      window.addEventListener("beforeunload", handleBeforeUnload)
+
+
+      return () => {
+        provider.disconnect()
+        window.removeEventListener("beforeunload", handleBeforeUnload)
+      }
+    }
+  }, [
+    username
+  ])
+
+  if (!username) {
+    return (
+      <main className="h-screen w-full bg-gray-950 flex gap-4 p-4 items-center justify-center" >
+        <form
+          onSubmit={handleJoin}
+          className="flex flex-col gap-4">
+          <input
+            type="text"
+            placeholder="Enter your username"
+            className="p-2 rounded-lg bg-gray-800 text-white"
+            name="username"
+          />
+          <button
+            className="p-2 rounded-lg bg-amber-50 text-gray-950 font-bold"
+          >
+            Join
+          </button>
+        </form>
+      </main>
+    )
+  }
+
   return (
-    <div className='h-screen w-full flex justify-center items-center bg-gray-950'>
-      <form   onSubmit={handleUsernameChange} className='flex flex-col gap-4'>
-        <input type="text" placeholder='Enter your username' className='p-2 rounded-lg bg-gray-800 text-white'  name="username"  />
-        <button className='bg-amber-50 p-2 rounded-lg' type='submit'>Join</button>
-      </form>
-    </div>
-  )
-}
+    <main
+      className="h-screen w-full bg-gray-950 flex gap-4 p-4"
+    >
+      <aside
+        className="h-full w-1/4 bg-amber-50 rounded-lg "
+      >
+        <h2 className="text-2xl font-bold p-4 border-b border-gray-300">Users</h2>
+        <ul className="p-4">
+          {users.map((user, index) => (
+            <li key={index} className="p-2 bg-gray-800 text-white rounded mb-2">
+              {user.username}
+            </li>
+          ))}
+        </ul>
 
+      </aside>
+      <section
+        className="w-3/4 bg-neutral-800 rounded-lg overflow-hidden">
+        <Editor
+          height="100%"
+          defaultLanguage="javascript"
+          defaultValue="// some comment"
+          theme="vs-dark"
+          onMount={handleMount}
+        />
+      </section>
 
-
-  return (
-  <main className='h-screen w-full  bg-gray-950 flex gap-4 p-4'>
-
-    <aside className='h-full w-1/4 bg-amber-50 rounded-lg' ></aside>
-
-    <section className='w-3/4 bg-neutral-800 rounded-lg overflow-hidden'>
-
-    <Editor height="90vh"
-      defaultLanguage="javascript"
-      defaultValue="// some comment"
-      theme="vs-dark" onMount={handleEditorMount}>
-    
-      </Editor>
-    
-    </section>
-    
-
-
-  </main>
+    </main>
   )
 }
 
 export default App
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// import { useState } from 'react'
+// import { Editor } from "@monaco-editor/react"
+// import { MonacoBinding } from "y-monaco"
+// import { useRef, useMemo, useEffect } from "react"
+// import * as Y from "yjs"
+// import { SocketIOProvider } from "y-socket.io"
+// import './App.css'
+
+// function App() {
+//   const editorRef = useRef(null);
+//   const [username, setUsername] = useState(() => {
+//     const params = new URLSearchParams(window.location.search);
+//     return params.get("username") || "";
+//   });
+
+//   const [users, setUsers] = useState([]);
+
+
+//   const ydoc = useMemo(() => new Y.Doc(), []);
+//   const ytext = useMemo(() => ydoc.getText("monaco"), [ydoc]);
+
+//   const handleEditorMount = (editor) => {
+//     editorRef.current = editor;
+//     // const provider = new SocketIOProvider("http://localhost:3000", "monaco", ydoc, { autoconnect: true });
+//     new MonacoBinding(ytext, editorRef.current.getModel(), new Set([editorRef.current]), provider.awareness);
+//   }
+
+//   useEffect(() => {
+
+//     if (username) {
+//       const provider = new SocketIOProvider(, "monaco", ydoc, { autoconnect: true });
+
+//       provider.awareness.setLocalStateField("user", { username });
+
+//       provider.awareness.on("change", () => {
+//         const states = Array.from(provider.awareness.getStates().values());
+//         setUsers(states.filter(user => user && user.username).map(state => state.user));
+//       });
+
+//       function handleBeforeUnload() {
+//         provider.awareness.setLocalStateField("user", null);
+//       }
+//       window.addEventListener("beforeunload", handleBeforeUnload);
+
+      
+    
+//     return () => {
+      
+//       provider.disconnect();
+//       window.removeEventListener("beforeunload", handleBeforeUnload);
+//     };
+
+
+//   }}, [username]);
+
+
+
+//   function handleUsernameChange(e) {
+//     e.preventDefault();
+//     setUsername(e.target.username.value);
+//     window.history.pushState({}, "", `?username=${e.target.username.value}`);
+//   }
+
+
+//   if (!username) {
+//     return (
+//       <div className='h-screen w-full flex justify-center items-center bg-gray-950'>
+//         <form onSubmit={handleUsernameChange} className='flex flex-col gap-4'>
+//           <input type="text" placeholder='Enter your username' className='p-2 rounded-lg bg-gray-800 text-white' name="username" />
+//           <button className='bg-amber-50 p-2 rounded-lg' type='submit'>Join</button>
+//         </form>
+//       </div>
+//     )
+//   }
+
+//   return (
+//     <main className='h-screen w-full  bg-gray-950 flex gap-4 p-4'>
+
+//       <aside className='h-full w-1/4 bg-amber-50 rounded-lg' >
+//         <h2 className='text-lg font-bold text-gray-800 p-4'>Users</h2>
+//         <ul className='p-4'>
+//           {users.map((user, index) => (
+//             <li key={index} className='text-gray-800'>
+//               {user.usename}
+//             </li>
+//           ))}
+//         </ul>
+//       </aside>
+
+//       <section className='w-3/4 bg-neutral-800 rounded-lg overflow-hidden'>
+
+//         <Editor height="90vh"
+//           defaultLanguage="javascript"
+//           defaultValue="// some comment"
+//           theme="vs-dark" onMount={handleEditorMount}>
+
+//         </Editor>
+
+//       </section>
+
+
+
+//     </main>
+//   )
+// }
+
+// export default App

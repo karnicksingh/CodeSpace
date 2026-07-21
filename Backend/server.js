@@ -1,12 +1,14 @@
-import expreses from "express";
+import express from "express";
 import {createServer} from "http";
 import {Server} from "socket.io";
 import{YSocketIO} from "y-socket.io/dist/server";
 
 
-const app = expreses();
+const app = express();
 const httpServer = createServer(app);
 
+
+app.use(express.static("public"));  
 
  const io = new Server(httpServer, {
   cors: {
@@ -18,12 +20,12 @@ const httpServer = createServer(app);
 const ySocketIO = new YSocketIO(io);
 ySocketIO.initialize();
 
-app.get("/", (req, res) => {
-  res.status(200).json({ message: "Hello World" ,
-    sucess:true
-  });
+// app.get("/", (req, res) => {
+//   res.status(200).json({ message: "Hello World" ,
+//     sucess:true
+//   });
 
-});
+// });
 app.get("/health", (req, res) => {
   res.status(200).json({ message: "ok" ,
     sucess:true
