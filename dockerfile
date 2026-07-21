@@ -1,7 +1,7 @@
 FROM node:20-alpine
 
 
-COPY ./Backend. .
+COPY ./Backend  .
 
 RUN npm install
 
